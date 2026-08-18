@@ -1,0 +1,7 @@
+.next
+.swc
+coverage
+dist
+drizzle
+node_modules
+src/app/.well-known/workflow

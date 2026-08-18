@@ -1,0 +1,69 @@
+version: 1
+project: naatiace
+repository:
+  default_branch: main
+commands:
+  install:
+    command: npm
+    args: [ci, --ignore-scripts]
+  validate:
+    - command: npm
+      args: [run, typecheck]
+    - command: npm
+      args: [test]
+    - command: npm
+      args: [run, build]
+protected_paths:
+  - src/auth/**
+  - src/billing/**
+  - src/entitlements/**
+  - src/scoring/**
+  - src/rubrics/**
+  - src/privacy/**
+  - src/recording/**
+  - drizzle/**
+  - .github/workflows/**
+dependency_allowlist:
+  - "@phosphor-icons/react"
+  - clsx
+  - zod
+limits:
+  max_changed_files: 12
+  max_changed_lines: 800
+  sandbox_minutes: 30
+  max_cost_usd: 10
+categories:
+  safe:
+    - personal_theme
+    - dashboard_layout
+    - study_mode_controls
+    - result_filtering
+  spec_only:
+    - authentication
+    - billing
+    - entitlements
+    - destructive_data
+    - scoring
+    - rubric
+    - migrations
+    - privacy
+    - recording
+  rejected:
+    - entitlement_bypass
+    - permission_bypass
+    - cross_user_data
+naatiace:
+  study_mode:
+    personal_controls_allowed: true
+  mock_exam:
+    preserve_timing: true
+    preserve_repeat_rules: true
+preview_fixture:
+  tenant: synthetic-naatiace-pilot
+  user: synthetic-learner
+  locale: en-AU
+  plan: paid
+flag_provider:
+  adapter: vercel
+  prefix: fb_
+  default: false
