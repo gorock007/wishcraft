@@ -1,6 +1,9 @@
 import { ZodError } from "zod";
 import { HostAuthenticationError } from "@/lib/auth/host";
-import { OperatorAuthorizationError } from "@/lib/auth/operator";
+import {
+  OperatorAuthenticationError,
+  OperatorAuthorizationError,
+} from "@/lib/auth/operator";
 import { RepositoryAccessError, RepositoryNotFoundError } from "@/lib/store";
 
 export function apiError(error: unknown): Response {
@@ -20,6 +23,12 @@ export function apiError(error: unknown): Response {
   if (error instanceof HostAuthenticationError) {
     return Response.json(
       { error: "host_authentication_failed", message: error.message },
+      { status: 401 },
+    );
+  }
+  if (error instanceof OperatorAuthenticationError) {
+    return Response.json(
+      { error: "operator_authentication_required", message: error.message },
       { status: 401 },
     );
   }

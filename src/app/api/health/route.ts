@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { getDb, hasDatabase } from "@/db";
 import { environmentStatus } from "@/lib/environment";
+import { isRuntimeHealthy, type DatabaseStatus } from "@/lib/health";
 import { logEvent, requestCorrelationId } from "@/lib/logging";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const correlationId = requestCorrelationId(request);
   const configuration = environmentStatus();
-  let database: "ready" | "not_configured" | "unavailable" = "not_configured";
+  let database: DatabaseStatus = "not_configured";
   if (hasDatabase()) {
     try {
       await getDb().execute(sql`select 1`);
@@ -17,9 +18,7 @@ export async function GET(request: Request) {
       database = "unavailable";
     }
   }
-  const healthy =
-    configuration.valid &&
-    (configuration.mode === "demo" || database === "ready");
+  const healthy = isRuntimeHealthy(configuration, database);
   logEvent(healthy ? "info" : "error", "runtime.health_checked", {
     correlationId,
     mode: configuration.mode,

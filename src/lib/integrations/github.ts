@@ -5,10 +5,11 @@ import { importPKCS8, SignJWT } from "jose";
 import type { PatchManifest } from "@feedbackbox/core";
 
 const GITHUB_API = "https://api.github.com";
+const GITHUB_API_VERSION = "2026-03-10";
 
 export const GITHUB_APP_PERMISSIONS = {
   contents: "write",
-  pullRequests: "write",
+  pull_requests: "write",
   metadata: "read",
   checks: "read",
 } as const;
@@ -50,7 +51,16 @@ export class StaleRepositoryBaseError extends Error {
 
 function configuration(): GitHubConfig {
   const repository = process.env.GITHUB_REPOSITORY;
-  const [owner, name] = repository?.split("/") ?? [];
+  const repositoryParts = repository?.split("/") ?? [];
+  if (
+    repositoryParts.length !== 2 ||
+    repositoryParts.some((part) => !part.trim())
+  ) {
+    throw new Error(
+      "GITHUB_REPOSITORY must identify exactly one repository as owner/name.",
+    );
+  }
+  const [owner, name] = repositoryParts;
   const values = {
     appId: process.env.GITHUB_APP_ID,
     privateKey: process.env.GITHUB_APP_PRIVATE_KEY?.replace(/\\n/g, "\n"),
@@ -86,8 +96,13 @@ async function installationToken(config: GitHubConfig): Promise<string> {
       headers: {
         Accept: "application/vnd.github+json",
         Authorization: `Bearer ${await appJwt(config)}`,
-        "X-GitHub-Api-Version": "2022-11-28",
+        "Content-Type": "application/json",
+        "X-GitHub-Api-Version": GITHUB_API_VERSION,
       },
+      body: JSON.stringify({
+        repositories: [config.repository],
+        permissions: GITHUB_APP_PERMISSIONS,
+      }),
     },
   );
   if (!response.ok)
@@ -108,7 +123,7 @@ async function github<T>(
       Accept: "application/vnd.github+json",
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
-      "X-GitHub-Api-Version": "2022-11-28",
+      "X-GitHub-Api-Version": GITHUB_API_VERSION,
       ...init?.headers,
     },
   });
