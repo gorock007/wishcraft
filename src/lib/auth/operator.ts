@@ -1,5 +1,6 @@
 import "server-only";
 import { auth } from "@clerk/nextjs/server";
+import { redirect } from "next/navigation";
 import type { OperatorRole, TenantBoundary } from "@feedbackbox/core";
 import { NAATIACE_BOUNDARY, demoModeEnabled } from "./host";
 
@@ -16,6 +17,13 @@ export class OperatorAuthorizationError extends Error {
   }
 }
 
+export class OperatorAuthenticationError extends Error {
+  constructor(message = "Sign in to access the Wishcraft control plane.") {
+    super(message);
+    this.name = "OperatorAuthenticationError";
+  }
+}
+
 const roleRank: Record<OperatorRole, number> = {
   viewer: 0,
   reviewer: 1,
@@ -23,13 +31,40 @@ const roleRank: Record<OperatorRole, number> = {
   owner: 3,
 };
 
-function normalizeRole(value: string | null | undefined): OperatorRole {
+export function operatorRoleFromClerk(
+  value: string | null | undefined,
+): OperatorRole {
   const role = value?.replace(/^org:/, "");
-  if (role === "owner" || role === "admin" || role === "reviewer") return role;
-  return "viewer";
+  if (
+    role === "owner" ||
+    role === "admin" ||
+    role === "reviewer" ||
+    role === "viewer"
+  ) {
+    return role;
+  }
+  if (role === "member") return "viewer";
+  throw new OperatorAuthorizationError(
+    "Your organization role is not authorized for this project.",
+  );
 }
 
-export async function currentOperator(): Promise<OperatorIdentity> {
+export function assertOperatorRole(
+  operator: OperatorIdentity,
+  minimumRole: OperatorRole,
+): OperatorIdentity {
+  if (roleRank[operator.role] < roleRank[minimumRole]) {
+    throw new OperatorAuthorizationError(
+      `${minimumRole} access or higher is required for this action.`,
+    );
+  }
+  return operator;
+}
+
+export async function currentOperator(options?: {
+  redirectToSignIn?: boolean;
+  redirectToOrganizationSelection?: boolean;
+}): Promise<OperatorIdentity> {
   if (demoModeEnabled() && !process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
     return {
       ...NAATIACE_BOUNDARY,
@@ -39,9 +74,30 @@ export async function currentOperator(): Promise<OperatorIdentity> {
     };
   }
   const session = await auth();
-  if (!session.userId || !session.orgId) throw new OperatorAuthorizationError();
+  if (!session.userId) {
+    if (options?.redirectToSignIn) {
+      return session.redirectToSignIn({ returnBackUrl: "/dashboard" });
+    }
+    throw new OperatorAuthenticationError();
+  }
+  if (!session.orgId) {
+    if (options?.redirectToOrganizationSelection) {
+      redirect("/select-organization");
+    }
+    throw new OperatorAuthorizationError(
+      "Select the NaatiAce organization to continue.",
+    );
+  }
   const expectedOrganization = process.env.CLERK_NAATIACE_ORGANIZATION_ID;
-  if (expectedOrganization && session.orgId !== expectedOrganization) {
+  if (!expectedOrganization) {
+    throw new OperatorAuthorizationError(
+      "The NaatiAce Clerk organization is not configured.",
+    );
+  }
+  if (session.orgId !== expectedOrganization) {
+    if (options?.redirectToOrganizationSelection) {
+      redirect("/select-organization");
+    }
     throw new OperatorAuthorizationError(
       "Select the NaatiAce organization to continue.",
     );
@@ -49,7 +105,7 @@ export async function currentOperator(): Promise<OperatorIdentity> {
   return {
     ...NAATIACE_BOUNDARY,
     userId: session.userId,
-    role: normalizeRole(session.orgRole),
+    role: operatorRoleFromClerk(session.orgRole),
     demo: false,
   };
 }
@@ -58,10 +114,5 @@ export async function requireOperator(
   minimumRole: OperatorRole = "viewer",
 ): Promise<OperatorIdentity> {
   const operator = await currentOperator();
-  if (roleRank[operator.role] < roleRank[minimumRole]) {
-    throw new OperatorAuthorizationError(
-      `${minimumRole} access or higher is required for this action.`,
-    );
-  }
-  return operator;
+  return assertOperatorRole(operator, minimumRole);
 }

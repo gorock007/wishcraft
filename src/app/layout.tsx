@@ -10,14 +10,14 @@ export const metadata: Metadata = {
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const document = (
-    <html lang="en">
-      <body>{children}</body>
-    </html>
-  );
-  return process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ? (
-    <ClerkProvider>{document}</ClerkProvider>
+  const content = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ? (
+    <ClerkProvider>{children}</ClerkProvider>
   ) : (
-    document
+    children
+  );
+  return (
+    <html lang="en">
+      <body>{content}</body>
+    </html>
   );
 }

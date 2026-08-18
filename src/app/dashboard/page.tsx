@@ -6,7 +6,10 @@ export const metadata = { title: "NaatiAce Control Plane" };
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  const operator = await currentOperator();
+  const operator = await currentOperator({
+    redirectToSignIn: true,
+    redirectToOrganizationSelection: true,
+  });
   const snapshot = await repository.dashboard(operator);
   return (
     <DashboardShell

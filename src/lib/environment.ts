@@ -28,6 +28,12 @@ const CONNECTED_REQUIRED = [
   "CRON_SECRET",
 ] as const;
 
+const CLERK_REQUIRED = [
+  "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
+  "CLERK_SECRET_KEY",
+  "CLERK_NAATIACE_ORGANIZATION_ID",
+] as const;
+
 export interface EnvironmentStatus {
   mode: "demo" | "connected";
   valid: boolean;
@@ -58,6 +64,17 @@ export function environmentStatus(): EnvironmentStatus {
     serverSetting !== publicSetting
   ) {
     errors.push("Public and server demo-mode settings must match.");
+  }
+
+  const configuredClerk = CLERK_REQUIRED.filter(configured);
+  if (
+    configuredClerk.length > 0 &&
+    configuredClerk.length < CLERK_REQUIRED.length
+  ) {
+    const missingClerk = CLERK_REQUIRED.filter((name) => !configured(name));
+    errors.push(
+      `Clerk authentication is partially configured; missing: ${missingClerk.join(", ")}.`,
+    );
   }
 
   if (demo) {

@@ -7,6 +7,9 @@ const keys = [
   "DATABASE_URL",
   "HOST_IDENTITY_SECRET",
   "CRON_SECRET",
+  "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
+  "CLERK_SECRET_KEY",
+  "CLERK_NAATIACE_ORGANIZATION_ID",
 ] as const;
 
 const original = new Map(keys.map((key) => [key, process.env[key]]));
@@ -38,6 +41,35 @@ describe("release environment", () => {
     const status = environmentStatus();
     expect(status.valid).toBe(false);
     expect(status.errors.join(" ")).toContain("must match");
+  });
+
+  it("rejects a partially configured Clerk instance in demo mode", () => {
+    process.env.FEEDBACKBOX_DEMO_MODE = "true";
+    process.env.NEXT_PUBLIC_FEEDBACKBOX_DEMO_MODE = "true";
+    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = "pk_test_example";
+
+    const status = environmentStatus();
+
+    expect(status.valid).toBe(false);
+    expect(status.errors.join(" ")).toContain(
+      "Clerk authentication is partially configured",
+    );
+    expect(status.errors.join(" ")).toContain("CLERK_SECRET_KEY");
+    expect(status.errors.join(" ")).toContain("CLERK_NAATIACE_ORGANIZATION_ID");
+  });
+
+  it("accepts complete Clerk authentication while host integrations stay in demo mode", () => {
+    process.env.FEEDBACKBOX_DEMO_MODE = "true";
+    process.env.NEXT_PUBLIC_FEEDBACKBOX_DEMO_MODE = "true";
+    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = "pk_test_example";
+    process.env.CLERK_SECRET_KEY = "sk_test_example";
+    process.env.CLERK_NAATIACE_ORGANIZATION_ID = "org_example";
+
+    expect(environmentStatus()).toMatchObject({
+      mode: "demo",
+      valid: true,
+      errors: [],
+    });
   });
 
   it("fails closed when connected mode is missing credentials", () => {
